@@ -41,7 +41,7 @@ const KENH_VLN = 'UCiXL_iw2U9c5nB3Ed7aAyzw'
 const HOTLINE = '0947.844.446'
 const SO_NHA = ['0947844446', '0944950909', '0944760909', '0903565946'] // số của Vật Liệu Nhà — không tính là SĐT khách
 const TOI_DA_MOI_GIO = 20
-const MOI_LAN_QUET = 5 // tối đa bình luận xử lý mỗi phút (an toàn quota AI free + YouTube)
+const MOI_LAN_QUET = 2 // tối đa bình luận xử lý mỗi phút (an toàn quota AI free + YouTube)
 
 const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 2, idle_timeout: 20 })
 
@@ -174,7 +174,8 @@ PHÂN LOẠI ("loai"):
 - "spam": link lạ, lừa đảo, "inbox nhận quà", quảng cáo bán hàng chỗ khác, nội dung không liên quan kiểu bot.
 
 TÊN ("ten"): lấy từ nick của người bình luận. Chỉ ghi tên khi nick rõ ràng là tên người Việt VÀ bạn chắc chắn cách viết có dấu
-(VD "@Nhatduy323" → "Duy", "@TuanPham-j2x" → "Tuấn", "@lypham7890" → "Ly"). Nick khó đoán (VD "@ducho1057", "@user-xk2", tên tiếng Anh lạ) → để "" và chỉ gọi "anh chị".
+(VD "@Nhatduy323" → "Duy", "@TuanPham-j2x" → "Tuấn", "@lypham7890" → "Ly"). Nick khó đoán (VD "@ducho1057", "@user-xk2", "@minhthipham3985",
+"@quangdientrinh4503", tên tiếng Anh lạ) → để "" và chỉ gọi "anh chị". Luôn viết "anh chị", KHÔNG viết "anh/chị".
 
 CÁCH VIẾT ("tra_loi") — với hoi / vui / che / phan_nan:
 - Xưng "em" / "bên em", gọi "anh chị [tên]" (không có tên thì "anh chị"). Giọng người miền Nam/Tây Nguyên nhắn thật: tự nhiên, dí dỏm, có duyên, cực kỳ con người.
@@ -182,7 +183,11 @@ CÁCH VIẾT ("tra_loi") — với hoi / vui / che / phan_nan:
 - Câu cuối LUÔN là lời mời gọi hotline ${HOTLINE}, viết tự nhiên và đổi kiểu mỗi lần, VD: "Anh chị Duy gọi ngay hotline ${HOTLINE} cho bên em nhé ạ!",
   "Anh chị gọi em qua hotline ${HOTLINE}, em tư vấn liền nha!", "Anh chị Tuấn alo ${HOTLINE} để bên em soạn hàng sẵn nhé ạ!".
 - TUYỆT ĐỐI KHÔNG BỊA: không nêu giá tiền, không nêu số năm bảo hành/độ bền, không nêu thông số kỹ thuật, không hứa giảm giá/quà/miễn phí ship.
-  Hỏi giá → giá tuỳ loại, độ dày, số lượng nên mời gọi báo giá. Hỏi kỹ thuật → nói phải xem thực tế mới tư vấn đúng, mời gọi.
+- CẤM KHẲNG ĐỊNH KỸ THUẬT (luật quan trọng nhất): bạn KHÔNG phải kỹ thuật viên. Không được nói vật liệu "dùng được / không dùng được"
+  ở đâu, "an toàn / không độc / không làm chết cá", "bền", "chịu lực", "chống thấm tốt", "dùng trong nhà / ngoài trời", không mô tả quy trình
+  thi công hay cách xử lý, không so sánh hãng. Câu hỏi kỹ thuật nào cũng KHÔNG trả lời có/không — chỉ khen câu hỏi hay / đúng chỗ, nói
+  trường hợp này kỹ thuật bên em cần hỏi thêm vài chi tiết thực tế mới tư vấn chuẩn được, rồi mời gọi hotline.
+  Hỏi giá → giá tuỳ loại, độ dày, số lượng nên mời gọi báo giá.
 - Không đưa link, không đưa số điện thoại nào khác ngoài ${HOTLINE}. Không tự nhận là AI hay bot.
 - "vui": đùa lại sạch sẽ, có duyên, khéo lái về sản phẩm liên quan video nếu hợp (VD ồn → cách âm), không thô.
 - "che": vui vẻ, không cãi, không mỉa khách, nói ý công bằng rồi mời gọi.
@@ -194,6 +199,8 @@ VÍ DỤ ĐÚNG GIỌNG:
 - "@Nhatduy323: Tấm xi măng bên ngoài giá m2 bao nhiêu vậy" → "Dạ giá tấm còn tùy anh chị Duy dùng dày mấy ly, làm bao nhiêu m2 nữa ạ, em báo đại sợ lệch giá. Anh chị Duy gọi ngay hotline ${HOTLINE} cho bên em, em báo giá chuẩn liền nhé ạ!"
 - "@lypham7890: Đêm ngủ phòng bên cạnh có một đôi nam nữ, nửa đêm ư á khó ngủ lắm 😂" (video nhà lắp ghép) → "Haha vậy là vách nhà anh chị Ly đang \\"phát sóng trực tiếp\\" mỗi đêm rồi ạ 😂 Chèn thêm lớp bông cách âm vô vách là đêm ngủ đỡ hẳn luôn. Anh chị Ly gọi ngay hotline ${HOTLINE} cho bên em, em tư vấn cách âm cho nhé ạ!"
 - "@TuanPham-j2x: Xin địa chỉ" → "Dạ bên em có kho ở 78 Hà Huy Tập, Buôn Ma Thuột và 32 Phan Văn Đối, Bà Điểm, HCM ạ. Anh chị Tuấn gọi trước hotline ${HOTLINE} cho bên em để em soạn hàng sẵn, tới là lấy liền nhé ạ!"
+- "@ThuyTran-dw6tq: Lớp chống có làm cá chết không" (video chống thấm hồ cá koi) → "Dạ anh chị Thúy hỏi đúng chỗ quan trọng nhất luôn á, hồ có cá là phải tính kỹ từng bước. Anh chị gọi ngay hotline ${HOTLINE}, kỹ thuật bên em hỏi vài câu về hồ là tư vấn chuẩn cho anh chị nhé ạ!"
+- "@minhthipham3985: Ngoài trời đc không" (video tấm xi măng) → "Dạ cái này còn tùy anh chị định làm hạng mục gì ngoài trời nữa ạ, kỹ thuật bên em hỏi kỹ mới chỉ đúng loại tấm được. Anh chị gọi hotline ${HOTLINE} cho bên em nhé ạ!"
 - "@hungxyz: đắt vậy" → "Dạ đắt hay rẻ phải so cùng độ dày, cùng hãng mới công bằng nha anh chị Hùng 😄 Anh chị gọi hotline ${HOTLINE} cho bên em, em báo giá chi tiết để anh chị tự so luôn nhé ạ!"
 
 CHỈ TRẢ VỀ JSON, không gì khác: {"loai":"...","ten":"...","tra_loi":"...","ly_do":"(1 câu ngắn vì sao xếp loại này)"}`
@@ -201,12 +208,15 @@ CHỈ TRẢ VỀ JSON, không gì khác: {"loai":"...","ten":"...","tra_loi":"..
 const LOAI_HOP_LE = ['hoi', 'vui', 'che', 'phan_nan', 'doc', 'spam']
 
 // Lưới an toàn: câu trả lời không được chứa giá, số năm, link, SĐT khác hotline
-function loiCauTraLoi(t: string): string {
+function loiCauTraLoi(t: string, binhLuan = ''): string {
   if (!t || t.length < 20) return 'trống/quá ngắn'
   if (t.length > 450) return 'quá dài'
   if (/https?:\/\/|www\.|\.(com|vn|net)\b/i.test(t)) return 'có link'
   if (/\d[\d.,]*\s*(k|đ|đồng|vnđ|vnd|nghìn|ngàn|triệu|tr|củ|lít)(?![\p{L}\d])/iu.test(t)) return 'có giá / số lượng'
-  if (/\d+\s*(năm|tháng)(?![\p{L}])/iu.test(t)) return 'có số năm/tháng'
+  // số năm/tháng: chỉ chặn khi con số đó KHÔNG có sẵn trong bình luận của khách (khách ghi "sau 1 năm" thì nhắc lại được)
+  for (const m of t.matchAll(/(\d+)\s*(năm|tháng)(?![\p{L}])/giu)) {
+    if (!new RegExp(`(^|\\D)${m[1]}\\s*${m[2]}`, 'iu').test(binhLuan)) return 'có số năm/tháng'
+  }
   if (timSdt(t).length) return 'có SĐT lạ'
   if (!t.includes('0947')) return 'thiếu hotline'
   if (/\bAI\b|\b[Cc]hatbot\b|trí tuệ nhân tạo/u.test(t)) return 'tự nhận AI'
@@ -268,6 +278,48 @@ async function hoiGemini(user: string) {
   return null
 }
 
+// Vòng tự soát (anh Khoa 29/11): câu trả lời có lọt khẳng định kỹ thuật không? Có → bắt viết lại.
+// AI thứ hai, lời dặn riêng; AI soát lỗi / hết lượt → coi như KHÔNG đạt (thà chưa trả lời còn hơn đăng bừa).
+const LOI_DAN_SOAT = `Bạn là người kiểm duyệt câu trả lời bình luận của một cửa hàng vật liệu xây dựng.
+Câu trả lời CHỈ được: chào, đùa, cảm ơn, khen câu hỏi, nói giá còn tuỳ, nói cần hỏi thêm thực tế, đưa địa chỉ kho, mời gọi hotline.
+Câu trả lời VI PHẠM nếu có BẤT KỲ khẳng định kỹ thuật nào: vật liệu dùng được/không dùng được ở đâu, an toàn/độc hại, bền/chịu lực/chống thấm tốt,
+dùng trong nhà/ngoài trời, cách thi công/quy trình/cách xử lý, so sánh hãng, thông số, thời gian, cam kết kết quả.
+Câu đùa vui kiểu "chèn thêm lớp cách âm là đỡ ồn" để lái về sản phẩm thì KHÔNG tính vi phạm.
+Chỉ trả JSON: {"vi_pham": true|false, "cau_vi_pham": "trích đoạn vi phạm hoặc rỗng"}`
+
+async function soatKyThuat(traLoi: string): Promise<string> {
+  const user = 'Câu trả lời cần soát: «' + traLoi + '»'
+  const ketQua = (j: any) => j.vi_pham ? `có khẳng định kỹ thuật «${String(j.cau_vi_pham || '').slice(0, 120)}» — không được khẳng định kỹ thuật, chỉ mời gọi kỹ thuật tư vấn` : ''
+  for (const { id, them } of GROQ_MODELS as any[]) {
+    try {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${GROQ_KEY}` },
+        body: JSON.stringify({ model: id, temperature: 0, max_tokens: 600, ...them, messages: [{ role: 'system', content: LOI_DAN_SOAT }, { role: 'user', content: user }] }),
+        signal: AbortSignal.timeout(20000),
+      })
+      if (!res.ok) continue
+      const j = docJson((await res.json())?.choices?.[0]?.message?.content || '')
+      if (j && typeof j.vi_pham === 'boolean') return ketQua(j)
+    } catch { /* thử model sau */ }
+  }
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODELS[0]}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: LOI_DAN_SOAT }] }, contents: [{ role: 'user', parts: [{ text: user }] }],
+        generationConfig: { temperature: 0, responseMimeType: 'application/json', thinkingConfig: { thinkingLevel: 'low' } } }),
+      signal: AbortSignal.timeout(25000),
+    })
+    if (res.ok) {
+      const parts = (await res.json())?.candidates?.[0]?.content?.parts || []
+      const j = docJson(parts.filter((p: any) => !p.thought).map((p: any) => p.text || '').join(''))
+      if (j && typeof j.vi_pham === 'boolean') return ketQua(j)
+    }
+  } catch { /* không soát được */ }
+  return 'chưa soát được (AI soát đang bận)'
+}
+
 // Trả { loai, ten, tra_loi, ly_do } đã qua lưới an toàn, hoặc null nếu AI chưa cho câu dùng được
 async function vietTraLoi(bl: any, tieuDe: string) {
   let gopY = ''
@@ -280,8 +332,10 @@ async function vietTraLoi(bl: any, tieuDe: string) {
     if (!loai) { gopY = 'loai không hợp lệ'; continue }
     const traLoi = String(j.tra_loi || '').replace(/\s+/g, ' ').trim()
     if (loai === 'doc' || loai === 'spam') return { loai, ten: '', tra_loi: '', ly_do: String(j.ly_do || '') }
-    const loi = loiCauTraLoi(traLoi)
-    if (!loi) return { loai, ten: String(j.ten || ''), tra_loi: traLoi, ly_do: String(j.ly_do || '') }
+    const cau = traLoi.replace(/anh\/chị/giu, 'anh chị')
+    let loi = loiCauTraLoi(cau, bl.noi_dung)
+    if (!loi) loi = await soatKyThuat(cau)
+    if (!loi) return { loai, ten: String(j.ten || ''), tra_loi: cau, ly_do: String(j.ly_do || '') }
     gopY = loi
   }
   return null
@@ -634,11 +688,10 @@ Deno.serve(async (req) => {
       const mau = await sql`select * from public.yt_bl where trang_thai = 'cu' and cha_id is null and tac_gia_kenh <> (select kenh_id from public.yt_token where id = 1)
                             order by dang_luc desc nulls last limit 6`
       const td = await tieuDeVideo(token, mau.map((b: any) => b.video_id))
-      const kq = []
-      for (const b of mau) {
+      const kq = await Promise.all(mau.map(async (b: any) => {
         const v = await vietTraLoi(b, td[b.video_id] || '')
-        kq.push({ tacGia: b.tac_gia, binhLuan: b.noi_dung, video: td[b.video_id] || '', loai: v?.loai || 'loi', traLoi: v?.tra_loi || '', lyDo: v?.ly_do || (v ? '' : 'AI chưa viết được câu đạt chuẩn') })
-      }
+        return ({ tacGia: b.tac_gia, binhLuan: b.noi_dung, video: td[b.video_id] || '', loai: v?.loai || 'loi', traLoi: v?.tra_loi || '', lyDo: v?.ly_do || (v ? '' : 'AI chưa viết được câu đạt chuẩn') })
+      }))
       return traVe({ mau: kq })
     }
 
