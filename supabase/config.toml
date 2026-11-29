@@ -16,3 +16,7 @@ verify_jwt = false
 [functions.thong-bao]
 # GitHub Actions gọi kèm PIN Admin (hàm tự kiểm PIN)
 verify_jwt = false
+
+[functions.maika-youtube]
+# pg_cron gọi kèm header x-yt-khoa; Google gọi lại sau khi cấp quyền; trang youtube.html (GitHub Pages) gọi — hàm tự kiểm
+verify_jwt = false

@@ -414,3 +414,9 @@ grant execute on function public.kiem_tra_pin(text), public.la_admin(), public.d
   public.tim_tri_thuc(extensions.vector, int, float),
   public.admin_doc_nhat_ky(text, int), public.admin_xong_nhat_ky(text, bigint[], text),
   public.admin_dat_cau_hinh(text, text, text) to anon, authenticated;
+
+-- ---------- MAIKA TRỰC BÌNH LUẬN YOUTUBE (hàm máy chủ "maika-youtube", 29/11/2026) ----------
+-- Hàm TỰ TẠO các bảng riêng khi chạy (create table if not exists), không cần chạy tay:
+--   yt_token (quyền Google, 1 dòng) · yt_cho_quyen (phiên cấp quyền) · yt_cai (công tắc, mốc, khoá cron, địa chỉ web)
+--   yt_bl (từng bình luận: cu / cho / da_tra / an / giu_lai / phan_hoi / loi…) · yt_video (tên video) · yt_bao (hàng báo Zalo)
+-- Tất cả bật RLS + revoke anon/authenticated. pg_cron 'maika-youtube' (mỗi phút) do hàm tự tạo khi anh Khoa bấm Bật.
