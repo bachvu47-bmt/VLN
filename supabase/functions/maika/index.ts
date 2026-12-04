@@ -358,12 +358,18 @@ async function conLuot(cheDo: 'khach' | 'noi-bo', ip: string) {
 }
 
 // ---------- Kiểm tra đầu vào ----------
-function lamSachLichSu(raw: unknown) {
+// Cắt tin quá dài: giữ ĐẦU + CUỐI (câu hỏi thường nằm cuối — cắt mỗi đầu thì Maika mất câu hỏi, chỉ còn lời dặn).
+function catGon(s: string, max: number) {
+  return s.length <= max ? s : s.slice(0, max - 2500) + '\n…\n' + s.slice(-2500)
+}
+
+function lamSachLichSu(raw: unknown, cheDo: 'khach' | 'noi-bo' = 'khach') {
   if (!Array.isArray(raw)) return null
   const ds = raw.slice(-SO_TIN_NHO).map((m: any, i: number, a: any[]) => {
     const tu = m?.tu === 'maika' ? 'maika' : 'user'
-    const text = String(m?.text || '').slice(0, 4000)
     const laCuoi = i === a.length - 1
+    // Nội bộ (bot Zalo, app): tin cuối gồm lời dặn + hội thoại + câu hỏi → cho dài hơn khách
+    const text = catGon(String(m?.text || ''), cheDo === 'noi-bo' && laCuoi ? 12000 : 4000)
     const anh =
       laCuoi && m?.anh && /^image\/(jpeg|png|webp)$/.test(m.anh.mime) && typeof m.anh.base64 === 'string' && m.anh.base64.length < 4_500_000
         ? { mime: m.anh.mime, base64: m.anh.base64 }
@@ -388,7 +394,7 @@ Deno.serve(async (req) => {
   // Câu gửi lên là LỆNH HỆ THỐNG, không phải câu hỏi của người → không tạo thẻ chờ duyệt, không ghi nhật ký thiếu dữ liệu
   // (trước 10/11/2026 các lệnh này đẻ ra thẻ rác "Báo sai từ nhân viên"). Bot tự quản hàng chờ duyệt của nó.
   const heThong = cheDo === 'noi-bo' && body?.heThong === true
-  const lichSu = lamSachLichSu(body?.lichSu)
+  const lichSu = lamSachLichSu(body?.lichSu, cheDo)
   if (!lichSu) return traVe({ loi: 'Chưa có câu hỏi' }, 400)
 
   // Hàm "zalo" gọi thay khách Zalo (cùng 1 IP máy chủ) → đếm lượt theo từng khách Zalo, không theo IP
