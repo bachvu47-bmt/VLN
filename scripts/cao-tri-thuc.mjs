@@ -17,6 +17,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { docPdf, linkPdf } from './docPdf.mjs'
 import { docSitemap, khoa, lay, NGUON, trichNoiDung, UA } from './nguonNSX.mjs'
+// Bộ lọc phạm vi dùng chung (cần sparse-checkout supabase/functions/_shared trong tri-thuc-sync.yml)
+import { locDong, luatNhanh, nhanPhamVi } from '../supabase/functions/_shared/phamViTriThuc.js'
 
 const THU_MUC = process.argv[2] || 'tri-thuc'
 const GROQ_KEY = process.env.GROQ_API_KEY
@@ -119,7 +121,7 @@ async function napKho(t) {
         trang_thai: 'da_duyet',
         tieu_de: t.tieuDe,
         noi_dung: [`${t.tieuDe} (theo ${t.nguon})`, t.tomTat, ...t.cacY.map((y) => '• ' + y)].join('\n'),
-        tags: ['nha-san-xuat'],
+        tags: ['nha-san-xuat', ...(t.phamVi || [])],
         nguon: t.url,
         nguoi_tao: `Maika tự học · ${t.nguon}`,
         duyet_boi: 'Maika (nguồn chính hãng)',
@@ -180,12 +182,18 @@ for (const ng of NGUON) {
       tds = tds.trim()
       const kq = await tomTat(text.slice(0, 6000) + (tds ? `\n\nTÀI LIỆU KỸ THUẬT (TDS) CỦA NHÀ SẢN XUẤT — ưu tiên số liệu ở đây:\n${tds}` : ''), x.url)
       const hoSo = kq.hoSo || {}
-      const cacY = [
+      // Bộ lọc phạm vi: bỏ dòng giá / khuyến mãi (giá chỉ lấy từ KiotViet), thẻ phải chạm nhánh kỹ thuật
+      const cacY = locDong([
         ...NHAN_HO_SO.filter(([k]) => String(hoSo[k] || '').trim()).map(([k, nhan]) => `${nhan}: ${String(hoSo[k]).trim()}`),
         ...(kq.cacY || []).map(String),
-      ]
+      ])
       if (!kq.laTriThuc || !cacY.length) {
         console.log(`  · bỏ (không phải tri thức kỹ thuật): ${x.url}`)
+        continue
+      }
+      const phamVi = luatNhanh(`${kq.tieuDe || ''}\n${kq.tomTat || ''}\n${cacY.join('\n')}`)
+      if (phamVi.ketLuan !== 'hop_le') {
+        console.log(`  · bỏ (ngoài phạm vi học — ${phamVi.lyDo}): ${x.url}`)
         continue
       }
       if (x.huongDan && !(kq.sanPham || []).some((t) => dangBan(String(t)))) {
@@ -201,6 +209,7 @@ for (const ng of NGUON) {
         cacY: cacY.slice(0, 18),
         sanPham: (kq.sanPham || []).map(String).slice(0, 8),
         doTinCay: Number(kq.doTinCay) || 0,
+        phamVi: nhanPhamVi(phamVi),
         coTDS: !!tds,
         capNhat: !!cu, // trang đã có trước đây nhưng nội dung đổi
         luc: new Date().toISOString(),

@@ -14,6 +14,8 @@ import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { lay, trichNoiDung, UA } from './nguonNSX.mjs'
+// Bộ lọc phạm vi dùng chung (cần sparse-checkout supabase/functions/_shared trong tri-thuc-sync.yml)
+import { locDong, luatNhanh, nhanPhamVi } from '../supabase/functions/_shared/phamViTriThuc.js'
 
 const THU_MUC = process.argv[2] || 'tri-thuc'
 const GROQ_KEY = process.env.GROQ_API_KEY
@@ -200,6 +202,8 @@ for (const ng of NGUON_TIN) {
     const tin = await docRSS(ng)
     const hop = tin.filter((x) =>
       x.link && !LOAI_BO.test(x.tieuDe) &&
+      // Bộ lọc phạm vi: tiêu đề + mô tả dính giá cả / bất động sản / xã hội / phong thuỷ → bỏ ngay, khỏi tốn Groq
+      luatNhanh(`${x.tieuDe}\n${x.moTa}`).ketLuan !== 'cam' &&
       (x.xuHuong
         ? x.ngayDang >= Date.now() - TUOI_XU_HUONG * 86400000 && TU_KHOA_XU_HUONG.test(`${x.tieuDe} ${x.moTa}`)
         : x.ngayDang >= moiNhat && TU_KHOA.test(`${x.tieuDe} ${x.moTa}`)))
@@ -252,9 +256,15 @@ for (const x of ds) {
     }
     const ngayDang = ngayTrongTrang(html) || x.ngayDang
     const kq = await tomTat(`${x.tieuDe}\n\n${text}`, url, new Date(ngayDang).toLocaleDateString('vi-VN'))
-    const cacY = (kq.cacY || []).map(String).filter((y) => y.trim())
+    // Bỏ từng ý dính giá / khuyến mãi; cả thẻ phải chạm ít nhất 1 nhánh kỹ thuật mới được vào hàng chờ
+    const cacY = locDong((kq.cacY || []).map(String).filter((y) => y.trim()))
     if (!kq.laTinNganh || !cacY.length) {
       console.log(`  · bỏ (không phải tin ngành): ${x.tieuDe}`)
+      continue
+    }
+    const phamVi = luatNhanh(`${kq.tieuDe || x.tieuDe}\n${kq.tomTat || ''}\n${cacY.join('\n')}`)
+    if (phamVi.ketLuan !== 'hop_le') {
+      console.log(`  · bỏ (ngoài phạm vi học — ${phamVi.lyDo}): ${x.tieuDe}`)
       continue
     }
     const khop = soTrichKhop(kq.trichDan, text)
@@ -281,7 +291,7 @@ for (const x of ds) {
       tra_loi_sai: [tomTatTin, sanPham.length ? `Sản phẩm/thương hiệu: ${sanPham.join(', ')}` : '', trich.length ? `\nTrích nguyên văn bài:\n${trich.map((c) => `“${c}”`).join('\n')}` : '']
         .filter(Boolean).join('\n'),
       tra_loi_dung: banNhap,
-      tags: ['tin-tuc', 'bao:' + x.bao, 'ngay:' + ngay, 'tin-cay:' + doTinCay],
+      tags: ['tin-tuc', 'bao:' + x.bao, 'ngay:' + ngay, 'tin-cay:' + doTinCay, ...nhanPhamVi(phamVi)],
       nguon: url,
       nguoi_tao: `Maika cào tin · ${x.bao}`.slice(0, 100),
       embedding: null,

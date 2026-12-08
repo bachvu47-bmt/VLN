@@ -17,6 +17,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mapSanPham } from '../src/services/sanPhamWeb.js'
 import { RE_CHUA_CO, soLa, systemPrompt } from '../supabase/functions/_shared/maikaNao.js'
+import { luatNhanh, nhanPhamVi } from '../supabase/functions/_shared/phamViTriThuc.js'
 import { docPdf, linkPdf } from './docPdf.mjs'
 import { docSitemap, khoa, lay, NGUON, trichNoiDung, UA } from './nguonNSX.mjs'
 
@@ -245,7 +246,7 @@ async function ghiDinhChinh({ cauHoi, traLoiSai, kq, loaiViec }) {
       cau_hoi: cauHoi,
       tra_loi_sai: traLoiSai.slice(0, 4000),
       tra_loi_dung: kq.traLoi,
-      tags: ['maika-tu-hoc', loaiViec],
+      tags: ['maika-tu-hoc', loaiViec, ...nhanPhamVi(luatNhanh(cauHoi))],
       nguon: kq.nguon,
       nguoi_tao: `Maika tự học · ${loaiViec} · ${kq.lyDo}`.slice(0, 100),
       duyet_boi: tuDuyet ? 'Maika (đã kiểm chứng nguồn)' : null,
@@ -271,7 +272,7 @@ if (process.env.THU_CAU) {
 
 const nhatKy = await rpc('admin_doc_nhat_ky', { p_gioi_han: 300 })
 console.log(`• Nhật ký chờ xử lý: ${nhatKy.length} lượt`)
-const thongKe = { nghienCuu: 0, daHoc: 0, choDuyet: 0, khongNguon: 0, cham: 0, loi: 0 }
+const thongKe = { nghienCuu: 0, daHoc: 0, choDuyet: 0, khongNguon: 0, ngoaiPhamVi: 0, cham: 0, loi: 0 }
 const daLam = new Set()
 const xong = []
 const SYS_THUONG = systemPrompt({ cheDo: 'khach' }) + systemPrompt({ cheDo: 'noi-bo' })
@@ -290,7 +291,7 @@ for (const r of nhatKy) {
       if (la.length) {
         viec = { loaiViec: 'bia-so', cauHoi: r.cau_hoi, traLoiSai: r.tra_loi }
         ketQua = 'số lạ: ' + la.join(', ')
-      } else if (r.tri_thuc && thongKe.cham < TOI_DA_GIAM_KHAO) {
+      } else if (r.tri_thuc && thongKe.cham < TOI_DA_GIAM_KHAO && luatNhanh(r.cau_hoi).ketLuan === 'hop_le') {
         thongKe.cham++
         const gk = await groqJSON(SYS_GIAM_KHAO, `CÂU HỎI: ${r.cau_hoi}\n\nTRI THỨC MAIKA ĐƯỢC CẤP:\n${r.tri_thuc.slice(0, 4000)}\n\nCÂU TRẢ LỜI:\n${r.tra_loi}`, 400)
         if (gk.dat === false && gk.nghiemTrong) {
@@ -302,6 +303,16 @@ for (const r of nhatKy) {
       }
     }
 
+    // Bộ lọc phạm vi: chỉ tự nghiên cứu câu hỏi ĐÚNG ngành. Câu giá cả, bất động sản, phong thuỷ, chuyện phiếm,
+    // câu không chạm nhánh kỹ thuật nào → không học (trước đây đẻ ra thẻ đính chính rác trong hàng chờ duyệt)
+    if (viec) {
+      const phamVi = luatNhanh(viec.cauHoi)
+      if (phamVi.ketLuan !== 'hop_le') {
+        thongKe.ngoaiPhamVi++
+        xong.push({ id: r.id, ketQua: `ngoài phạm vi học: ${phamVi.lyDo}`.slice(0, 200) })
+        continue
+      }
+    }
     const khoaViec = viec && chuan(viec.cauHoi)
     if (viec && !daLam.has(khoaViec) && thongKe.nghienCuu < TOI_DA_NGHIEN_CUU) {
       daLam.add(khoaViec)
@@ -362,4 +373,4 @@ Tối đa 10 bài học, mỗi bài 1 câu mệnh lệnh ≤ 25 từ, áp dụng
 }
 
 await rpc('admin_dat_cau_hinh', { p_khoa: 'tu_hoc_bao_cao', p_gia_tri: JSON.stringify({ luc: new Date().toISOString(), daXem: xong.length, ...thongKe }) })
-console.log(`✓ Xong: xem ${xong.length} lượt · nghiên cứu ${thongKe.nghienCuu} (tự học ${thongKe.daHoc} · chờ duyệt ${thongKe.choDuyet} · chưa có nguồn ${thongKe.khongNguon}) · giám khảo chấm ${thongKe.cham} · lỗi ${thongKe.loi}`)
+console.log(`✓ Xong: xem ${xong.length} lượt · ngoài phạm vi ${thongKe.ngoaiPhamVi} · nghiên cứu ${thongKe.nghienCuu} (tự học ${thongKe.daHoc} · chờ duyệt ${thongKe.choDuyet} · chưa có nguồn ${thongKe.khongNguon}) · giám khảo chấm ${thongKe.cham} · lỗi ${thongKe.loi}`)
