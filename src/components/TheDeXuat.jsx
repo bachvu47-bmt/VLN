@@ -4,6 +4,7 @@ import { useToast } from '../context/ToastContext'
 import { layMedia, layUrlMedia } from '../data/mediaStore'
 import { coKhoChung, coQuyenAdmin } from '../services/khoChung'
 import { duyetDeXuat, thongTinTin, xoaTriThuc } from '../services/vectorStore'
+import { phamViThe } from '../services/phamViThe'
 import PinAdminCard from './PinAdminCard'
 
 // Ảnh / âm thoại đính kèm thẻ tri thức (đọc Blob từ IndexedDB)
@@ -54,6 +55,7 @@ export default function TheDeXuat({ r }) {
   // đăng nhập email Admin ngay trên thẻ (1 lần/máy) rồi làm tiếp việc đang dở — không chặn bằng thông báo lỗi.
   const [hoiPin, setHoiPin] = useState(null) // null | 'duyet' | 'tuChoi'
   const tin = thongTinTin(r)
+  const pv = phamViThe(r) // bộ lọc phạm vi: đúng ngành / ngoài phạm vi / chưa rõ
   const nhan = tin ? NHAN.tin : r.tuDong ? NHAN.cao : r.tags?.includes('kien-thuc-chung') ? NHAN.ktc : NHAN[r.loai] || NHAN.sua_sai
   const canPin = () => coKhoChung() && !coQuyenAdmin()
 
@@ -100,6 +102,15 @@ export default function TheDeXuat({ r }) {
           {r.sku && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-600">SKU {r.sku}</span>}
           {r.tuDong && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-600">{r.capNhatNguon ? 'Trang vừa cập nhật' : 'Mới'} · tin cậy {r.doTinCay}%</span>}
           {tin && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-600">Đăng {tin.ngay} · tin cậy {tin.doTinCay}%</span>}
+          {pv.ketLuan === 'hop_le' ? (
+            <span className="rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-bold text-green-700" title={pv.lyDo}>
+              ✓ {pv.tenNhanh.slice(0, 2).join(', ')}{pv.tenNhanh.length > 2 ? '…' : ''}
+            </span>
+          ) : (
+            <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-700" title={pv.lyDo}>
+              ⚠ {pv.ketLuan === 'cam' ? 'Ngoài phạm vi học' : 'Chưa rõ phạm vi'}
+            </span>
+          )}
           <span className="ml-auto text-[10px] text-gray-400">{r.nguoiTao} · {new Date(r.taoLuc).toLocaleString('vi-VN')}</span>
         </div>
         <h3 className="text-sm font-black text-gray-900">{tin ? '📰' : r.tuDong ? '📘' : '❓'} {r.cauHoi}</h3>

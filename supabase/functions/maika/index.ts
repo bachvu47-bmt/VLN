@@ -12,9 +12,10 @@
 // ============================================================
 import postgres from 'npm:postgres@3.4.4'
 import {
-  cauTimWeb, cauTruyVan, GEMINI_MODELS, gonLichSu, GROQ_MODELS, khoiInternet, mienNguon, NHIET_DO, phanTichDdg, RE_CHE, RE_CHUA_CO, RE_TIM_WEB,
+  cauTimWeb, cauTruyVan, docTinhHuong, GEMINI_MODELS, gonLichSu, GROQ_MODELS, khoiInternet, mienNguon, NHIET_DO, phanTichDdg, RE_CHE, RE_CHUA_CO, RE_TIM_WEB,
   rutGonNguCanh, sangMessagesGroq, SO_CHIEU_VECTOR, SO_TIN_NHO, soLa, systemPrompt, tachDanhDau, toContents, UA_WEB, urlTimDdg, vanBanTrang,
 } from '../_shared/maikaNao.js'
+import { luatNhanh, nhanPhamVi } from '../_shared/phamViTriThuc.js'
 
 const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') || ''
 const GROQ_KEY = Deno.env.get('GROQ_API_KEY') || ''
@@ -286,9 +287,13 @@ async function layBaiHoc() {
 
 // Câu trả lời dựa vào kiến thức chung / tìm web → thẻ "Câu hỏi chưa có dữ liệu" vào Pending Cards (cho_duyet).
 // Admin sửa/bổ sung rồi duyệt → Maika học. Trùng câu hỏi → bỏ qua; tối đa 100 thẻ/ngày (web công khai).
+// Bộ lọc phạm vi (08/12/2026): chỉ câu hỏi ĐÚNG ngành mới thành thẻ — câu giá, bất động sản, phong thuỷ,
+// chuyện phiếm, câu không chạm nhánh kỹ thuật nào → không tạo thẻ (trước đây là nguồn rác chính của hàng chờ duyệt).
 async function taoTheChoDuyet(cheDo: string, cauHoi: string, traLoi: string, timWeb: boolean) {
   const chuan = cauHoi.toLowerCase().normalize('NFC').replace(/\s+/g, ' ').trim()
   if (chuan.length < 6) return
+  const phamVi = luatNhanh(cauHoi)
+  if (phamVi.ketLuan !== 'hop_le') return
   const buf = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(chuan))
   const id = 'ktc:' + [...new Uint8Array(buf)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('')
   const [{ n }] = await sql`select count(*)::int as n from public.tri_thuc where id like 'ktc:%' and tao_luc > now() - interval '1 day'`
@@ -297,11 +302,11 @@ async function taoTheChoDuyet(cheDo: string, cauHoi: string, traLoi: string, tim
     insert into public.tri_thuc (id, loai, trang_thai, tieu_de, noi_dung, cau_hoi, tra_loi_sai, tra_loi_dung, tags, nguoi_tao)
     values (${id}, 'sua_sai', 'cho_duyet', ${'Câu hỏi chưa có dữ liệu: ' + cauHoi.replace(/\n/g, ' · ').slice(0, 80)},
             ${'Câu hỏi: ' + cauHoi + '\nTrả lời ĐÚNG: ' + traLoi}, ${cauHoi.slice(0, 2000)}, ${traLoi.slice(0, 4000)}, ${traLoi.slice(0, 4000)},
-            ${sql.json(['kien-thuc-chung', timWeb ? 'tim-web' : 'llm', cheDo])}, ${'Maika · ' + (timWeb ? 'tìm web' : 'kiến thức chung')})
+            ${sql.json(['kien-thuc-chung', timWeb ? 'tim-web' : 'llm', cheDo, ...nhanPhamVi(phamVi)])}, ${'Maika · ' + (timWeb ? 'tìm web' : 'kiến thức chung')})
     on conflict (id) do nothing`
 }
 
-function ghiNhatKy(cheDo: string, lichSu: any[], triThuc: any[], text: string, tuSua: boolean, thieuDuLieu = false) {
+function ghiNhatKy(cheDo: string, lichSu: any[], triThuc: any[], text: string, tuSua: boolean, thieuDuLieu = false, ngoaiNganh = false) {
   const cuoi = lichSu[lichSu.length - 1]
   const iTruoc = lichSu.map((m) => m.tu).lastIndexOf('maika', lichSu.length - 2)
   const biChe = iTruoc >= 0 && RE_CHE.test(cuoi?.text || '')
@@ -310,7 +315,7 @@ function ghiNhatKy(cheDo: string, lichSu: any[], triThuc: any[], text: string, t
     insert into public.nhat_ky (che_do, cau_hoi, tra_loi, tri_thuc, chua_co, bi_che, tu_sua, cau_hoi_truoc, tra_loi_truoc)
     values (${cheDo}, ${String(cuoi?.text || (cuoi?.anh ? '(ảnh)' : '')).slice(0, 2000)}, ${text.slice(0, 4000)},
             ${triThuc.map((t) => `[${t.tieuDe}] ${t.noiDung}`).join('\n\n').slice(0, 6000)},
-            ${thieuDuLieu || RE_CHUA_CO.test(text)}, ${biChe}, ${tuSua}, ${cauTruoc}, ${biChe ? lichSu[iTruoc].text.slice(0, 4000) : null})`
+            ${!ngoaiNganh && (thieuDuLieu || RE_CHUA_CO.test(text))}, ${biChe}, ${tuSua}, ${cauTruoc}, ${biChe ? lichSu[iTruoc].text.slice(0, 4000) : null})`
     .catch((e: any) => console.warn('[maika] ghi nhật ký lỗi:', e.message))
   // Không bắt người hỏi chờ việc ghi
   ;(globalThis as any).EdgeRuntime?.waitUntil?.(viec)
@@ -407,7 +412,11 @@ Deno.serve(async (req) => {
 
     const truyVan = cauTruyVan(lichSu) // câu nối tiếp ("thương hiệu nào") đã ghép chủ đề trước
     const cauCuoi = [...lichSu].reverse().find((m) => m.tu === 'user')?.text || ''
-    const timWeb = RE_TIM_WEB.test(cauCuoi)
+    // Đọc tình huống trước khi trả lời (ai hỏi, hỏi để làm gì, thiếu gì, có ngoài ngành không) — lệnh hệ thống thì bỏ qua
+    const tinhHuong = heThong ? null : docTinhHuong(lichSu, { cheDo })
+    const ngoaiNganh = tinhHuong?.yDinh === 'ngoai_nganh' || tinhHuong?.yDinh === 'tro_chuyen'
+    // Ngoài ngành / chào hỏi: không tìm web (không tốn lượt, không học rác)
+    const timWeb = !ngoaiNganh && RE_TIM_WEB.test(cauCuoi)
     const triThucApp = cheDo === 'noi-bo' && Array.isArray(body?.triThuc) ? body.triThuc.slice(0, 10).map((t: any) => ({ loai: String(t?.loai || ''), tieuDe: String(t?.tieuDe || '').slice(0, 300), noiDung: String(t?.noiDung || '').slice(0, 3000), nguon: String(t?.nguon || '').slice(0, 300) })) : null
     const cauTim = timWeb ? cauTimWeb(lichSu) : ''
     const [triThuc, ketQuaWeb, ketQuaInternet, baiHoc] = await Promise.all([
@@ -422,7 +431,7 @@ Deno.serve(async (req) => {
     // App gửi kho nội bộ của máy; khách web/Zalo → máy chủ tự gắn giá bán + còn/hết hàng KiotViet công khai
     const khoNoiBo = cheDo === 'noi-bo' ? String(body?.khoNoiBo || '').slice(0, 20000) : await giaChoKhach(truyVan)
 
-    const nguCanh = { cheDo, khoNoiBo, triThuc, baiHoc, ketQuaWeb, ketQuaInternet, timWeb }
+    const nguCanh = { cheDo, khoNoiBo, triThuc, baiHoc, ketQuaWeb, ketQuaInternet, timWeb, tinhHuong }
     let kq = await traLoi(nguCanh, lichSu)
     let ktc = tachDanhDau(kq.text)
     kq = { ...kq, text: ktc.text }
@@ -453,8 +462,9 @@ Deno.serve(async (req) => {
     // Dùng kết quả internet → luôn có dòng "Nguồn:" (model hay quên) — liệt kê đúng các trang đã tìm được
     const nguonWeb = [...(ketQuaWeb ? ['vatlieunha.vn'] : []), ...mienNguon(ketQuaInternet)].slice(0, 5)
     if (ketQuaInternet && nguonWeb.length && !/\n\s*Nguồn( tham khảo)?:/i.test(kq.text)) kq = { ...kq, text: `${kq.text}\nNguồn tham khảo: ${nguonWeb.join(', ')}` }
-    const thieuDuLieu = ktc.kienThucChung || kq.nhaCungCap === 'groq-web' || !!ketQuaInternet
-    if (!heThong) ghiNhatKy(cheDo, lichSu, triThuc, kq.text, tuSua, thieuDuLieu)
+    // Ngoài ngành / chào hỏi / lượt Maika chỉ hỏi lại cho đủ dữ kiện → không phải "thiếu dữ liệu", không đẻ thẻ
+    const thieuDuLieu = !ngoaiNganh && !tinhHuong?.nenHoiLai && (ktc.kienThucChung || kq.nhaCungCap === 'groq-web' || !!ketQuaInternet)
+    if (!heThong) ghiNhatKy(cheDo, lichSu, triThuc, kq.text, tuSua, thieuDuLieu, ngoaiNganh)
     if (thieuDuLieu && !heThong) {
       const viec = taoTheChoDuyet(cheDo, truyVan, kq.text, timWeb).catch((e: any) => console.warn('[maika] tạo thẻ chờ duyệt lỗi:', e.message))
       ;(globalThis as any).EdgeRuntime?.waitUntil?.(viec)

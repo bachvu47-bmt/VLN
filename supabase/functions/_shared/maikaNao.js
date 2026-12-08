@@ -9,6 +9,9 @@
 //                    từ KiotViet công khai, không số lượng tồn, không khách hàng/hoá đơn)
 // ============================================================
 
+import { docTinhHuong, khoiTinhHuong } from './docTinhHuong.js'
+export { docTinhHuong, khoiTinhHuong }
+
 // Gemini: model dự phòng xếp mạnh → nhẹ (Google hay gỡ model cũ 404 / quá tải 503 / hết quota 429)
 export const GEMINI_MODELS = ['gemini-flash-latest', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3-flash-preview', 'gemini-flash-lite-latest']
 export const SO_CHIEU_VECTOR = 768
@@ -104,7 +107,8 @@ TÌM WEB: người hỏi cần thông tin mới / yêu cầu tìm trên mạng. 
 - Sản phẩm Vật Liệu Nhà đang có (tri thức/kho/vatlieunha.vn) → nhắc trước, rồi mới tới thông tin thị trường chung.
 - Cuối câu trả lời thêm 1 dòng "Nguồn: " + tên miền các trang đã dùng (vd "Nguồn: vatlieunha.vn, tcbm.vn"), không dán link trang ngoài vatlieunha.vn.`
 
-export function systemPrompt({ cheDo = 'noi-bo', khoNoiBo = '', triThuc = [], baiHoc = '', ketQuaWeb = '', ketQuaInternet = '', timWeb = false } = {}) {
+/** @param {Record<string, any>} [nguCanh] */
+export function systemPrompt({ cheDo = 'noi-bo', khoNoiBo = '', triThuc = [], baiHoc = '', ketQuaWeb = '', ketQuaInternet = '', timWeb = false, tinhHuong = null } = {}) {
   const dinhChinh = triThuc.filter((t) => t.loai === 'sua_sai')
   const thamKhao = triThuc.filter((t) => t.loai !== 'sua_sai')
   return `${cheDo === 'khach' ? VAI_KHACH : VAI_NOI_BO}
@@ -143,7 +147,9 @@ TRI THỨC TRUY XUẤT TỪ BỘ NHỚ (liên quan nhất tới câu hỏi):
 ${thamKhao.map((t, i) => `[T${i + 1}] ${t.tieuDe}\n${t.noiDung}${LINK_HOP_LE.test(t.nguon || '') && !t.noiDung.includes(t.nguon) ? `\nLink: ${t.nguon}` : ''}`).join('\n\n')}
 `
     : ''
-}${khoNoiBo ? `\n${cheDo === 'khach' ? 'HÀNG HOÁ CỬA HÀNG (công khai, được báo cho khách)' : 'KHO SẢN PHẨM NỘI BỘ'}:\n${khoNoiBo}` : ''}`
+}${khoNoiBo ? `\n${cheDo === 'khach' ? 'HÀNG HOÁ CỬA HÀNG (công khai, được báo cho khách)' : 'KHO SẢN PHẨM NỘI BỘ'}:\n${khoNoiBo}` : ''}${
+  tinhHuong ? `\n\n${khoiTinhHuong(tinhHuong)}` : ''
+}`
 }
 
 // ---------- TỰ SOÁT (máy chủ dùng trước khi gửi, job đêm dùng khi chấm bài) ----------

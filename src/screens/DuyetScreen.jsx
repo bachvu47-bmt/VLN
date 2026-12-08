@@ -11,6 +11,7 @@ import { duLieuKV } from '../services/kiotViet'
 import { coNguonBaoCao } from '../services/baoCaoSheets'
 import { LICH_CAO, napTheCao, NGUON_CAO, NGUON_TIN, trangThaiCao, URL_NGUON_THE } from '../services/triThucCao'
 import { danhSach, duyetDeXuat, keoKhoChung, thongTinTin } from '../services/vectorStore'
+import { nghiRac } from '../services/phamViThe'
 
 
 // ============================================================
@@ -106,7 +107,7 @@ export default function DuyetScreen({ onClose }) {
   const { user, laAdmin } = useAuth()
   const toast = useToast()
   const [tab, setTab] = useState('pending') // pending | nguon
-  const [loc, setLoc] = useState('tat') // tat | nv | cao | tin
+  const [loc, setLoc] = useState('tat') // tat | nv | cao | tin | rac
   const [dangDuyet, setDangDuyet] = useState(false)
   const [, setDaTai] = useState(0)
 
@@ -129,16 +130,20 @@ export default function DuyetScreen({ onClose }) {
   const theCao = choDuyet.filter((r) => r.tuDong)
   const theTin = choDuyet.filter((r) => thongTinTin(r))
   const theNV = choDuyet.filter((r) => !r.tuDong && !thongTinTin(r))
-  const hien = loc === 'cao' ? theCao : loc === 'tin' ? theTin : loc === 'nv' ? theNV : choDuyet
+  // Bộ lọc phạm vi: thẻ ngoài phạm vi học (giá, BĐS, phong thuỷ, chuyện phiếm…) hoặc không chạm nhánh kỹ thuật nào
+  const theRac = choDuyet.filter(nghiRac)
+  const hien = loc === 'cao' ? theCao : loc === 'tin' ? theTin : loc === 'nv' ? theNV : loc === 'rac' ? theRac : choDuyet
   const canPin = coKhoChung() && !coQuyenAdmin()
-  const tenLoc = { tat: '', nv: ' đề xuất nhân viên', cao: ' thẻ Maika cào', tin: ' tin tức' }[loc]
+  const tenLoc = { tat: '', nv: ' đề xuất nhân viên', cao: ' thẻ Maika cào', tin: ' tin tức', rac: ' thẻ nghi rác' }[loc]
 
   // Phê duyệt tất cả thẻ đang hiện (theo bộ lọc) — Admin bấm = đã duyệt (HITL), có hộp xác nhận
   const duyetHet = async () => {
-    const ds = hien.filter((r) => (r.traLoiDung || '').trim())
+    // Thẻ nghi rác (ngoài phạm vi học) KHÔNG đi theo "Phê duyệt tất cả" — Admin xem từng thẻ ở mục ⚠ Nghi rác
+    const ds = hien.filter((r) => (r.traLoiDung || '').trim() && !nghiRac(r))
+    const boQua = hien.length - ds.length
     if (dangDuyet || !ds.length) return
     if (canPin) return toast('Xác thực máy Admin ở ô phía trên trước (chỉ 1 lần)', 'info')
-    if (!window.confirm(`Phê duyệt tất cả ${ds.length}${tenLoc} đang chờ? Maika sẽ học toàn bộ nội dung này.`)) return
+    if (!window.confirm(`Phê duyệt tất cả ${ds.length}${tenLoc} đang chờ? Maika sẽ học toàn bộ nội dung này.${boQua ? `\n(Bỏ qua ${boQua} thẻ nghi rác / chưa có nội dung — xem ở mục ⚠ Nghi rác.)` : ''}`)) return
     setDangDuyet({ xong: 0, tong: ds.length })
     let ok = 0
     for (const r of ds) {
@@ -186,12 +191,13 @@ export default function DuyetScreen({ onClose }) {
             </div>
           )}
 
-          <div className="mb-4 flex gap-1.5">
+          <div className="mb-4 flex flex-wrap gap-1.5">
             {[
               ['tat', `Tất cả (${choDuyet.length})`],
               ['nv', `Nhân viên (${theNV.length})`],
               ['cao', `Maika cào (${theCao.length})`],
               ['tin', `Tin tức (${theTin.length})`],
+              ['rac', `⚠ Nghi rác (${theRac.length})`],
             ].map(([id, nhan]) => (
               <button key={id} onClick={() => setLoc(id)}
                 className={`tap rounded-full border px-3 py-1 text-[11px] font-semibold ${loc === id ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-gray-200 bg-white text-gray-600'}`}>
@@ -200,7 +206,13 @@ export default function DuyetScreen({ onClose }) {
             ))}
           </div>
 
-          {hien.length > 1 && (
+          {loc === 'rac' && hien.length > 0 && (
+            <p className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-[11px] leading-relaxed text-red-700">
+              Thẻ nghi rác: câu hỏi / nội dung về giá, bất động sản, phong thuỷ, chuyện phiếm, hoặc không chạm nhánh kỹ thuật nào (chống thấm, mái, sơn, cách nhiệt, tấm ốp, vữa…). Xem nhanh rồi bấm <b>Từ chối</b> trên từng thẻ — không nên "Phê duyệt tất cả" ở mục này.
+            </p>
+          )}
+
+          {hien.length > 1 && loc !== 'rac' && (
             <button onClick={duyetHet} disabled={!!dangDuyet}
               className="tap mb-4 w-full rounded-xl border border-emerald-200 bg-emerald-50 py-2.5 text-xs font-bold text-emerald-700 disabled:opacity-60">
               {dangDuyet ? `⏳ Đang duyệt ${dangDuyet.xong}/${dangDuyet.tong}…` : `✓ Phê duyệt tất cả ${hien.length}${tenLoc}`}

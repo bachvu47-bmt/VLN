@@ -12,7 +12,7 @@ import { blobSangBase64 } from '../data/mediaStore'
 import { layText, laYouTube, trichTrang } from './taiWeb'
 // Bộ não chung với Maika trên web (lời dặn, model, cách ghép lịch sử) — sửa ở file này cho cả 2 nơi
 import {
-  GEMINI_MODELS, gonLichSu, GROQ_MODELS, NHIET_DO, rutGonNguCanh, sangMessagesGroq, SO_CHIEU_VECTOR, systemPrompt, tachDanhDau, toContents,
+  docTinhHuong, GEMINI_MODELS, gonLichSu, GROQ_MODELS, NHIET_DO, rutGonNguCanh, sangMessagesGroq, SO_CHIEU_VECTOR, systemPrompt, tachDanhDau, toContents,
 } from '../../supabase/functions/_shared/maikaNao.js'
 
 export { SO_CHIEU_VECTOR, systemPrompt }
@@ -227,8 +227,10 @@ async function hoiMayChu(lichSu, nguCanh) {
   return { text: data.text, nhaCungCap: data.nhaCungCap || 'may-chu', kienThucChung: !!data.kienThucChung }
 }
 
-export async function geminiChat(lichSuDayDu, nguCanh) {
+export async function geminiChat(lichSuDayDu, nguCanhGoc) {
   const lichSu = gonLichSu(lichSuDayDu)
+  // Gọi AI trực tiếp (máy chủ lỗi) cũng đọc tình huống như máy chủ: ai hỏi, hỏi gì, thiếu gì, ngoài ngành không
+  const nguCanh = { ...nguCanhGoc, tinhHuong: docTinhHuong(lichSu, { cheDo: 'noi-bo' }) }
   if (mayChuMaikaCoCauHinh()) {
     try {
       return await hoiMayChu(lichSu, nguCanh)
